@@ -18,7 +18,15 @@ render_page_header(
 df = load_dataset()
 cfg = load_config()
 criteria_16 = cfg["criteria_16"]
-cluster_features = cfg["cluster_features"]
+cluster_features = cfg.get(
+    "cluster_features",
+    [
+        "Avg_Runs_Per_Partnership", "Pair_SR", "Boundary_Runs_Pct", "Fifty_Plus_Rate_Pct",
+        "Pct_TopOrder", "Pct_MiddleOrder", "Pct_vs_Top8", "SR_Inn1", "SR_Inn2_Chase",
+        "SR_Home", "SR_Away", "SR_Neutral", "Pct_Knockout_Partnerships", "Pct_Tournament",
+        "Pct_RunOut", "Pct_BowlerBeat",
+    ],
+)
 cost_16 = cfg["cost_criteria"]
 
 input_mode = st.radio("Select Input Method", ["Manual Entry (16 Criteria + Positional Context)", "Upload CSV / Excel"], horizontal=True)

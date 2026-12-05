@@ -19,7 +19,6 @@ def load_dataset() -> pd.DataFrame:
     return pd.read_csv(DATA_PATH)
 
 
-@st.cache_data
 def load_config() -> dict:
     with open(CONFIG_PATH, "r", encoding="utf-8") as f:
         return json.load(f)

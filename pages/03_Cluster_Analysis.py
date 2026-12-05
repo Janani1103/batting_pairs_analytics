@@ -67,7 +67,15 @@ with col_m2:
     q_top = st.slider("Top-Order %", 0.0, 100.0, 60.0, 5.0)
     q_mid = st.slider("Middle-Order %", 0.0, 100.0, 30.0, 5.0)
     if st.button("Predict Cluster"):
-        cluster_feats = cfg["cluster_features"]
+        cluster_feats = cfg.get(
+            "cluster_features",
+            [
+                "Avg_Runs_Per_Partnership", "Pair_SR", "Boundary_Runs_Pct", "Fifty_Plus_Rate_Pct",
+                "Pct_TopOrder", "Pct_MiddleOrder", "Pct_vs_Top8", "SR_Inn1", "SR_Inn2_Chase",
+                "SR_Home", "SR_Away", "SR_Neutral", "Pct_Knockout_Partnerships", "Pct_Tournament",
+                "Pct_RunOut", "Pct_BowlerBeat",
+            ],
+        )
         defaults = df[cluster_feats].mean().to_dict()
         defaults["Avg_Runs_Per_Partnership"] = q_runs
         defaults["Pair_SR"] = q_sr
