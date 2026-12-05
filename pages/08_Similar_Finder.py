@@ -16,7 +16,7 @@ render_page_header(
 
 df = load_dataset()
 cfg = load_config()
-criteria_16 = cfg["criteria_16"]
+cluster_features = cfg["cluster_features"]
 
 st.markdown(
     """
@@ -37,9 +37,9 @@ source_opt = st.selectbox("Select Reference Input", ["Custom Criteria Input", "P
 if source_opt == "Pick an Existing Partnership as Reference":
     ref_pair = st.selectbox("Reference Partnership", df["Pair"].tolist())
     ref_row = df[df["Pair"] == ref_pair].iloc[0]
-    query_df = prepare_input_vector(ref_row.to_dict(), criteria_16)
+    query_df = prepare_input_vector(ref_row.to_dict(), cluster_features)
 else:
-    defaults = df[criteria_16].median().to_dict()
+    defaults = df[cluster_features].median().to_dict()
     c1, c2, c3, c4 = st.columns(4)
     with c1:
         defaults["Avg_Runs_Per_Partnership"] = st.number_input("Avg Runs / Partnership", 0.0, 100.0, float(round(defaults["Avg_Runs_Per_Partnership"], 1)))
@@ -48,16 +48,16 @@ else:
         defaults["Boundary_Runs_Pct"] = st.number_input("Boundary Runs %", 0.0, 100.0, float(round(defaults["Boundary_Runs_Pct"], 1)))
         defaults["Fifty_Plus_Rate_Pct"] = st.number_input("Fifty-Plus Rate %", 0.0, 100.0, float(round(defaults["Fifty_Plus_Rate_Pct"], 1)))
     with c3:
-        defaults["N_Partnerships"] = st.number_input("N Partnerships", 1.0, 200.0, float(round(defaults["N_Partnerships"], 0)))
-        defaults["Total_Runs"] = st.number_input("Total Runs", 0.0, 5000.0, float(round(defaults["Total_Runs"], 0)))
+        defaults["Pct_TopOrder"] = st.number_input("Top-Order %", 0.0, 100.0, float(round(defaults["Pct_TopOrder"], 1)))
+        defaults["Pct_MiddleOrder"] = st.number_input("Middle-Order %", 0.0, 100.0, float(round(defaults["Pct_MiddleOrder"], 1)))
     with c4:
         defaults["Pct_vs_Top8"] = st.number_input("Matches vs Top-8 %", 0.0, 100.0, float(round(defaults["Pct_vs_Top8"], 1)))
         defaults["Pct_RunOut"] = st.number_input("Run-Out %", 0.0, 100.0, float(round(defaults["Pct_RunOut"], 1)))
-    query_df = prepare_input_vector(defaults, criteria_16)
+    query_df = prepare_input_vector(defaults, cluster_features)
 
 if st.button("Find Top 5 Similar Partnerships"):
-    _, pred_arch = predict_archetype(query_df, criteria_16, cfg["archetype_names"])
-    res_df = find_similar_partnerships(df, query_df, criteria_16, mode=mode, target_archetype=pred_arch, top_k=5)
+    _, pred_arch = predict_archetype(query_df, cluster_features, cfg["archetype_names"])
+    res_df = find_similar_partnerships(df, query_df, cluster_features, mode=mode, target_archetype=pred_arch, top_k=5)
 
     k1, k2 = st.columns(2)
     with k1:

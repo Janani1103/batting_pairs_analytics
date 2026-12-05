@@ -67,11 +67,12 @@ with col_m2:
     q_top = st.slider("Top-Order %", 0.0, 100.0, 60.0, 5.0)
     q_mid = st.slider("Middle-Order %", 0.0, 100.0, 30.0, 5.0)
     if st.button("Predict Cluster"):
-        defaults = df[criteria_16].mean().to_dict()
+        cluster_feats = cfg["cluster_features"]
+        defaults = df[cluster_feats].mean().to_dict()
         defaults["Avg_Runs_Per_Partnership"] = q_runs
         defaults["Pair_SR"] = q_sr
         defaults["Pct_TopOrder"] = q_top
         defaults["Pct_MiddleOrder"] = q_mid
-        in_df = prepare_input_vector(defaults, criteria_16)
-        _, pred_name = predict_archetype(in_df, criteria_16, cfg["archetype_names"])
+        in_df = prepare_input_vector(defaults, cluster_feats)
+        _, pred_name = predict_archetype(in_df, cluster_feats, cfg["archetype_names"])
         st.success(f"Predicted Archetype: **{pred_name}**")
