@@ -1,0 +1,48 @@
+{
+  "criteria_16": [
+    "N_Partnerships",
+    "Total_Runs",
+    "Avg_Runs_Per_Partnership",
+    "Pair_SR",
+    "Boundary_Runs_Pct",
+    "Fifty_Plus_Rate_Pct",
+    "Pct_vs_Top8",
+    "SR_Inn1",
+    "SR_Inn2_Chase",
+    "SR_Home",
+    "SR_Away",
+    "SR_Neutral",
+    "Pct_Knockout_Partnerships",
+    "Pct_Tournament",
+    "Pct_RunOut",
+    "Pct_BowlerBeat"
+  ],
+  "cost_criteria": [
+    "Pct_RunOut",
+    "Pct_BowlerBeat"
+  ],
+  "benefit_criteria": [
+    "N_Partnerships",
+    "Total_Runs",
+    "Avg_Runs_Per_Partnership",
+    "Pair_SR",
+    "Boundary_Runs_Pct",
+    "Fifty_Plus_Rate_Pct",
+    "Pct_vs_Top8",
+    "SR_Inn1",
+    "SR_Inn2_Chase",
+    "SR_Home",
+    "SR_Away",
+    "SR_Neutral",
+    "Pct_Knockout_Partnerships",
+    "Pct_Tournament"
+  ],
+  "archetype_names": [
+    "Archetype 1: Elite High-Impact Accelerators",
+    "Archetype 2: Middle-Order Crisis Attackers & Finishers",
+    "Archetype 3: Top-Order Anchors & Foundation Builders",
+    "Archetype 4: Low-Contribution / Tail Stalls"
+  ],
+  "total_partnerships": 179,
+  "similarity_formula": "Similarity (%) = (1 / (1 + Euclidean_Distance_Scaled)) * 100"
+}
