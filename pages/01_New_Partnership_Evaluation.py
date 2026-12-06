@@ -6,11 +6,11 @@ from backend.preprocessing import prepare_input_vector
 from backend.clustering import predict_archetype
 from backend.hybrid import evaluate_new_partnership_hybrid
 
-st.set_page_config(page_title="07 | New Partnership Evaluation", page_icon="🔮", layout="wide")
+st.set_page_config(page_title="01 | New Partnership Evaluation", page_icon="🔮", layout="wide")
 apply_bluepulse_theme()
 
 render_page_header(
-    "07. New Partnership Evaluation",
+    "01. New Partnership Evaluation",
     "Evaluate newly entered or unseen batting partnerships using trained K-Means classification and Hybrid EWM-TOPSIS ranking.",
     badge="INTERACTIVE DECISION SUPPORT",
 )

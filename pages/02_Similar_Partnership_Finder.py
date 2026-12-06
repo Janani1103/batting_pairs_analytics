@@ -5,11 +5,11 @@ from backend.preprocessing import prepare_input_vector
 from backend.clustering import predict_archetype
 from backend.similarity import find_similar_partnerships
 
-st.set_page_config(page_title="08 | Similar Partnership Finder", page_icon="🔍", layout="wide")
+st.set_page_config(page_title="02 | Similar Partnership Finder", page_icon="🔍", layout="wide")
 apply_bluepulse_theme()
 
 render_page_header(
-    "08. Similar Partnership Finder",
+    "02. Similar Partnership Finder",
     "Discover the Top 5 closest existing batting partnerships in standardized 16-feature space.",
     badge="INTERACTIVE DECISION SUPPORT",
 )
