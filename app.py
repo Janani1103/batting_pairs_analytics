@@ -70,8 +70,26 @@ input_df = None
 all_needed = list(dict.fromkeys(criteria_16 + ["Pct_TopOrder", "Pct_MiddleOrder"]))
 
 if input_mode == "Manual Entry (16 Criteria + Positional Context)":
-    new_pair_name = st.text_input("Partnership Name / ID", value="P Nissanka & KIC Asalanka (Simulated)")
-    defaults = df[all_needed].median().to_dict()
+    preset = st.selectbox(
+        "Quick Profile Template (Optional — edit any value below)",
+        [
+            "Custom / Median Baseline",
+            "Sample: Archetype 1 (Elite High-Impact Accelerator)",
+            "Sample: Archetype 2 (Middle-Order Crisis Finisher)",
+            "Sample: Archetype 3 (Top-Order Anchor)",
+            "Sample: Archetype 4 (Low-Contribution / Tail Stall)",
+        ],
+    )
+    if preset == "Custom / Median Baseline":
+        defaults = df[all_needed].median().to_dict()
+        default_name = "P Nissanka & KIC Asalanka (Simulated)"
+    else:
+        arch_idx = int(preset.split("Archetype ")[1][0]) - 1
+        target_arch = cfg["archetype_names"][arch_idx]
+        defaults = df[df["Final_Archetype"] == target_arch][all_needed].mean().to_dict()
+        default_name = f"Simulated {target_arch.split(':')[0]} Pair"
+
+    new_pair_name = st.text_input("Partnership Name / ID", value=default_name)
     cols = st.columns(4)
     entered = {}
     for idx, c in enumerate(all_needed):
@@ -87,6 +105,7 @@ if input_mode == "Manual Entry (16 Criteria + Positional Context)":
                 min_value=0.0,
                 value=round(float(defaults[c]), 2),
                 step=1.0,
+                key=f"{preset}_{c}",
             )
     if st.button("Evaluate Partnership & Find Similar Pairs"):
         input_df = prepare_input_vector(entered, all_needed)
