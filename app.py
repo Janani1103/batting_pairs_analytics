@@ -50,81 +50,45 @@ render_page_header(
     badge="INTERACTIVE DECISION SUPPORT",
 )
 
-c_mode, c_sim_mode = st.columns([1.2, 1])
-with c_mode:
-    input_mode = st.radio(
-        "Input Method",
-        ["Manual Entry (16 Criteria + Positional Context)", "Upload CSV / Excel"],
-        horizontal=True,
-    )
-with c_sim_mode:
-    sim_mode = st.radio(
-        "Similarity Search Mode",
-        ["All Clusters", "Same Cluster"],
-        horizontal=True,
-        help="All Clusters searches all 179 pairs; Same Cluster restricts matches to the predicted archetype.",
-    )
-
 new_pair_name = "New Batting Pair"
 input_df = None
 all_needed = list(dict.fromkeys(criteria_16 + ["Pct_TopOrder", "Pct_MiddleOrder"]))
 
-if input_mode == "Manual Entry (16 Criteria + Positional Context)":
-    defaults = df[all_needed].median().to_dict()
-    new_pair_name = st.text_input("Partnership Name / ID", value="P Nissanka & KIC Asalanka (Simulated)")
+defaults = df[all_needed].median().to_dict()
+new_pair_name = st.text_input("Partnership Name / ID", value="P Nissanka & KIC Asalanka (Simulated)")
 
-    pos_options = [
-        "Top-Order (Wickets 1–3)",
-        "Middle-Order (Wickets 4–6)",
-        "Lower / Tail (Wickets 7+)",
-    ]
-    batting_pos = st.selectbox(
-        "Primary Batting Position",
-        pos_options,
-        index=0,
-        help="Automatically sets Top-Order % and Middle-Order % for accurate archetype classification.",
-    )
-    pos_map = {
-        "Top-Order (Wickets 1–3)": (85.0, 12.0),
-        "Middle-Order (Wickets 4–6)": (5.0, 80.0),
-        "Lower / Tail (Wickets 7+)": (10.0, 35.0),
-    }
+pos_options = [
+    "Top-Order (Wickets 1–3)",
+    "Middle-Order (Wickets 4–6)",
+    "Lower / Tail (Wickets 7+)",
+]
+batting_pos = st.selectbox(
+    "Primary Batting Position",
+    pos_options,
+    index=0,
+    help="Automatically sets Top-Order % and Middle-Order % for accurate archetype classification.",
+)
+pos_map = {
+    "Top-Order (Wickets 1–3)": (85.0, 12.0),
+    "Middle-Order (Wickets 4–6)": (5.0, 80.0),
+    "Lower / Tail (Wickets 7+)": (10.0, 35.0),
+}
 
-    cols = st.columns(4)
-    entered = {}
-    for idx, c in enumerate(criteria_16):
-        direction = "Cost ↓" if c in cost_16 else "Benefit ↑"
-        with cols[idx % 4]:
-            entered[c] = st.number_input(
-                f"{c} ({direction})",
-                min_value=0.0,
-                value=round(float(defaults[c]), 2),
-                step=1.0,
-            )
-    entered["Pct_TopOrder"], entered["Pct_MiddleOrder"] = pos_map[batting_pos]
+cols = st.columns(4)
+entered = {}
+for idx, c in enumerate(criteria_16):
+    direction = "Cost ↓" if c in cost_16 else "Benefit ↑"
+    with cols[idx % 4]:
+        entered[c] = st.number_input(
+            f"{c} ({direction})",
+            min_value=0.0,
+            value=round(float(defaults[c]), 2),
+            step=1.0,
+        )
+entered["Pct_TopOrder"], entered["Pct_MiddleOrder"] = pos_map[batting_pos]
 
-    if st.button("Evaluate Partnership & Find Similar Pairs"):
-        input_df = prepare_input_vector(entered, all_needed)
-else:
-    up_file = st.file_uploader(
-        "Upload CSV or Excel with the 16 Criteria (+ optional Pct_TopOrder, Pct_MiddleOrder)",
-        type=["csv", "xlsx"],
-    )
-    if up_file is not None:
-        up_df = pd.read_csv(up_file) if up_file.name.endswith(".csv") else pd.read_excel(up_file)
-        missing_c = [c for c in criteria_16 if c not in up_df.columns]
-        if missing_c:
-            st.error(f"Missing required criteria columns: {missing_c}")
-        elif up_df[criteria_16].isna().any().any():
-            st.error("Uploaded file contains missing values in required criteria columns.")
-        else:
-            if "Pair" in up_df.columns:
-                new_pair_name = str(up_df.iloc[0]["Pair"])
-            for pos_col in ["Pct_TopOrder", "Pct_MiddleOrder"]:
-                if pos_col not in up_df.columns:
-                    up_df[pos_col] = float(df[pos_col].median())
-            if st.button("Evaluate Uploaded Partnership (First Row)"):
-                input_df = up_df[all_needed].iloc[[0]].astype(float)
+if st.button("Evaluate Partnership & Find Similar Pairs"):
+    input_df = prepare_input_vector(entered, all_needed)
 
 if input_df is not None:
     _, pred_arch = predict_archetype(input_df[cluster_features], cluster_features, cfg["archetype_names"])
@@ -133,7 +97,7 @@ if input_df is not None:
         df,
         input_df[cluster_features],
         cluster_features,
-        mode=sim_mode,
+        mode="All Clusters",
         target_archetype=pred_arch,
         top_k=5,
     )
@@ -150,7 +114,7 @@ if input_df is not None:
     with r4:
         render_kpi_card("Intra-Cluster Position", f"#{eval_res['local_rank']} / {eval_res['local_total']}", f"Local Score: {eval_res['local_score']:.4f}")
 
-    st.markdown(f"### 2. Top 5 Most Similar Historical Partnerships ({sim_mode})")
+    st.markdown("### 2. Top 5 Most Similar Historical Partnerships")
     st.dataframe(
         sim_df.rename(
             columns={
