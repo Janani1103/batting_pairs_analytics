@@ -1,9 +1,14 @@
 import streamlit as st
+import pandas as pd
 from utils.styling import apply_bluepulse_theme, render_page_header, render_kpi_card
 from utils.helpers import load_dataset, load_config
+from backend.preprocessing import prepare_input_vector
+from backend.clustering import predict_archetype
+from backend.hybrid import evaluate_new_partnership_hybrid
+from backend.similarity import find_similar_partnerships
 
 st.set_page_config(
-    page_title="Batting Partnership Analytics",
+    page_title="Batting Partnership Evaluator",
     page_icon="🏏",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -13,67 +18,133 @@ apply_bluepulse_theme()
 
 df = load_dataset()
 cfg = load_config()
+criteria_16 = cfg["criteria_16"]
+cluster_features = cfg.get(
+    "cluster_features",
+    [
+        "Avg_Runs_Per_Partnership", "Pair_SR", "Boundary_Runs_Pct", "Fifty_Plus_Rate_Pct",
+        "Pct_TopOrder", "Pct_MiddleOrder", "Pct_vs_Top8", "SR_Inn1", "SR_Inn2_Chase",
+        "SR_Home", "SR_Away", "SR_Neutral", "Pct_Knockout_Partnerships", "Pct_Tournament",
+        "Pct_RunOut", "Pct_BowlerBeat",
+    ],
+)
+cost_16 = cfg["cost_criteria"]
 top_pair = df.sort_values("Overall_Rank").iloc[0]
 
 with st.sidebar:
     st.markdown("### 🏏 Batting Partnership Analytics")
-    st.caption("Interactive K-Means & Hybrid MCDM Decision Support Prototype")
+    st.caption("Integrated K-Means & Hybrid MCDM Decision Support Prototype")
     st.markdown("---")
-    st.markdown("**Reference Model**")
-    st.markdown("- **179** Existing Partnerships")
-    st.markdown("- **16** Evaluation Criteria")
-    st.markdown("- **4** Batting Archetypes")
+    st.markdown("**Reference Baseline**")
+    st.markdown(f"- **{len(df)}** Historical Partnerships")
+    st.markdown(f"- **{len(criteria_16)}** Evaluation Criteria")
+    st.markdown(f"- **{df['Final_Archetype'].nunique()}** Batting Archetypes")
+    st.markdown(f"- **#1 Benchmark:** {top_pair['Pair']} ({top_pair['TOPSIS_Score']:.4f})")
+    st.markdown("---")
+    st.markdown("**Similarity Formula**")
+    st.caption("Standardized 16-feature Euclidean Distance d: Similarity (%) = (1 / (1 + d)) × 100")
 
 render_page_header(
-    "Batting Partnership Decision Support Prototype",
-    "Live interactive profiling, global & intra-cluster EWM-TOPSIS ranking, and similarity matching for new batting pairs.",
-    badge="INTERACTIVE PROTOTYPE",
+    "New Partnership Evaluation & Similar Pair Finder",
+    "Enter a new batting pair's performance profile to predict its Archetype, Global & Intra-Cluster Rankings, and Top 5 Most Similar Historical Pairs.",
+    badge="INTERACTIVE DECISION SUPPORT",
 )
 
-c1, c2, c3, c4 = st.columns(4)
-with c1:
-    render_kpi_card("Reference Partnerships", f"{len(df)}", "Sri Lankan T20I baseline")
-with c2:
-    render_kpi_card("Evaluation Criteria", f"{len(cfg['criteria_16'])}", "14 Benefit • 2 Cost")
-with c3:
-    render_kpi_card("Trained Archetypes", f"{df['Final_Archetype'].nunique()}", "Hybrid DBSCAN + K-Means")
-with c4:
-    render_kpi_card("Benchmark #1 Pair", f"{top_pair['Pair']}", f"Global Score: {top_pair['TOPSIS_Score']:.4f}")
-
-col1, col2 = st.columns(2)
-with col1:
-    st.markdown(
-        """
-        <div class="bp-card">
-            <div class="bp-badge">MODULE 01</div>
-            <h3 style="margin:0.6rem 0 0.4rem 0;color:#12345B;">🔮 New Partnership Evaluation</h3>
-            <p style="color:#647A96;font-size:0.92rem;">
-            Enter 16 performance criteria (or upload CSV/Excel) for a new/unseen batting pair to immediately predict:
-            </p>
-            <ul style="color:#12345B;font-size:0.9rem;">
-                <li><strong>Predicted Batting Archetype</strong> (Trained Hybrid K-Means)</li>
-                <li><strong>Global EWM-TOPSIS Score & Rank</strong> (out of 180)</li>
-                <li><strong>Intra-Cluster Rank & Local Score</strong> (within the predicted role)</li>
-            </ul>
-        </div>
-        """,
-        unsafe_allow_html=True,
+c_mode, c_sim_mode = st.columns([1.2, 1])
+with c_mode:
+    input_mode = st.radio(
+        "Input Method",
+        ["Manual Entry (16 Criteria + Positional Context)", "Upload CSV / Excel"],
+        horizontal=True,
     )
-with col2:
-    st.markdown(
-        """
-        <div class="bp-card">
-            <div class="bp-badge">MODULE 02</div>
-            <h3 style="margin:0.6rem 0 0.4rem 0;color:#12345B;">🔍 Similar Partnership Finder</h3>
-            <p style="color:#647A96;font-size:0.92rem;">
-            Compare any new or reference partnership against the 179 historical pairs in standardized feature space:
-            </p>
-            <ul style="color:#12345B;font-size:0.9rem;">
-                <li><strong>Top 5 Closest Partnerships</strong> with documented Similarity (%)</li>
-                <li><strong>All Clusters</strong> vs <strong>Same Cluster</strong> search modes</li>
-                <li><strong>Global & Intra-Cluster Ranks</strong> of each matched pair</li>
-            </ul>
-        </div>
-        """,
-        unsafe_allow_html=True,
+with c_sim_mode:
+    sim_mode = st.radio(
+        "Similarity Search Mode",
+        ["All Clusters", "Same Cluster"],
+        horizontal=True,
+        help="All Clusters searches all 179 pairs; Same Cluster restricts matches to the predicted archetype.",
+    )
+
+new_pair_name = "New Batting Pair"
+input_df = None
+all_needed = list(dict.fromkeys(criteria_16 + ["Pct_TopOrder", "Pct_MiddleOrder"]))
+
+if input_mode == "Manual Entry (16 Criteria + Positional Context)":
+    new_pair_name = st.text_input("Partnership Name / ID", value="P Nissanka & KIC Asalanka (Simulated)")
+    defaults = df[all_needed].median().to_dict()
+    cols = st.columns(4)
+    entered = {}
+    for idx, c in enumerate(all_needed):
+        if c in ["Pct_TopOrder", "Pct_MiddleOrder"]:
+            direction = "Positional Context"
+        elif c in cost_16:
+            direction = "Cost ↓"
+        else:
+            direction = "Benefit ↑"
+        with cols[idx % 4]:
+            entered[c] = st.number_input(
+                f"{c} ({direction})",
+                min_value=0.0,
+                value=round(float(defaults[c]), 2),
+                step=1.0,
+            )
+    if st.button("Evaluate Partnership & Find Similar Pairs"):
+        input_df = prepare_input_vector(entered, all_needed)
+else:
+    up_file = st.file_uploader(
+        "Upload CSV or Excel with the 16 Criteria (+ optional Pct_TopOrder, Pct_MiddleOrder)",
+        type=["csv", "xlsx"],
+    )
+    if up_file is not None:
+        up_df = pd.read_csv(up_file) if up_file.name.endswith(".csv") else pd.read_excel(up_file)
+        missing_c = [c for c in criteria_16 if c not in up_df.columns]
+        if missing_c:
+            st.error(f"Missing required criteria columns: {missing_c}")
+        elif up_df[criteria_16].isna().any().any():
+            st.error("Uploaded file contains missing values in required criteria columns.")
+        else:
+            if "Pair" in up_df.columns:
+                new_pair_name = str(up_df.iloc[0]["Pair"])
+            for pos_col in ["Pct_TopOrder", "Pct_MiddleOrder"]:
+                if pos_col not in up_df.columns:
+                    up_df[pos_col] = float(df[pos_col].median())
+            if st.button("Evaluate Uploaded Partnership (First Row)"):
+                input_df = up_df[all_needed].iloc[[0]].astype(float)
+
+if input_df is not None:
+    _, pred_arch = predict_archetype(input_df[cluster_features], cluster_features, cfg["archetype_names"])
+    eval_res = evaluate_new_partnership_hybrid(df, input_df[criteria_16], criteria_16, cost_16, pred_arch)
+    sim_df = find_similar_partnerships(
+        df,
+        input_df[cluster_features],
+        cluster_features,
+        mode=sim_mode,
+        target_archetype=pred_arch,
+        top_k=5,
+    )
+
+    st.markdown("---")
+    st.markdown(f"### 1. Partnership Evaluation Result: **{new_pair_name}**")
+    r1, r2, r3, r4 = st.columns(4)
+    with r1:
+        render_kpi_card("Predicted Archetype", pred_arch.split(":")[0], pred_arch.split(":")[-1].strip())
+    with r2:
+        render_kpi_card("Global Position", f"#{eval_res['global_rank']} / {eval_res['global_total']}", "Across all partnerships")
+    with r3:
+        render_kpi_card("Global Score", f"{eval_res['global_score']:.4f}", "Global EWM-TOPSIS")
+    with r4:
+        render_kpi_card("Intra-Cluster Position", f"#{eval_res['local_rank']} / {eval_res['local_total']}", f"Local Score: {eval_res['local_score']:.4f}")
+
+    st.markdown(f"### 2. Top 5 Most Similar Historical Partnerships ({sim_mode})")
+    st.dataframe(
+        sim_df.rename(
+            columns={
+                "Similarity_Pct": "Similarity (%)",
+                "Euclidean_Distance": "Distance (d)",
+                "Final_Archetype": "Archetype",
+                "Overall_Rank": "Global Rank",
+                "Step2_Local_Cluster_Rank": "Intra-Cluster Rank",
+            }
+        ),
+        use_container_width=True,
     )
