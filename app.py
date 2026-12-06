@@ -90,15 +90,35 @@ if input_mode == "Manual Entry (16 Criteria + Positional Context)":
         default_name = f"Simulated {target_arch.split(':')[0]} Pair"
 
     new_pair_name = st.text_input("Partnership Name / ID", value=default_name)
+
+    pos_options = [
+        "Top-Order (Wickets 1–3)",
+        "Middle-Order (Wickets 4–6)",
+        "Lower / Tail (Wickets 7+)",
+    ]
+    default_pos_idx = 0
+    if "Archetype 2" in preset:
+        default_pos_idx = 1
+    elif "Archetype 4" in preset:
+        default_pos_idx = 2
+
+    batting_pos = st.selectbox(
+        "Primary Batting Position",
+        pos_options,
+        index=default_pos_idx,
+        key=f"{preset}_pos",
+        help="Automatically sets Top-Order % and Middle-Order % for accurate archetype classification.",
+    )
+    pos_map = {
+        "Top-Order (Wickets 1–3)": (85.0, 12.0),
+        "Middle-Order (Wickets 4–6)": (5.0, 80.0),
+        "Lower / Tail (Wickets 7+)": (10.0, 35.0),
+    }
+
     cols = st.columns(4)
     entered = {}
-    for idx, c in enumerate(all_needed):
-        if c in ["Pct_TopOrder", "Pct_MiddleOrder"]:
-            direction = "Positional Context"
-        elif c in cost_16:
-            direction = "Cost ↓"
-        else:
-            direction = "Benefit ↑"
+    for idx, c in enumerate(criteria_16):
+        direction = "Cost ↓" if c in cost_16 else "Benefit ↑"
         with cols[idx % 4]:
             entered[c] = st.number_input(
                 f"{c} ({direction})",
@@ -107,6 +127,8 @@ if input_mode == "Manual Entry (16 Criteria + Positional Context)":
                 step=1.0,
                 key=f"{preset}_{c}",
             )
+    entered["Pct_TopOrder"], entered["Pct_MiddleOrder"] = pos_map[batting_pos]
+
     if st.button("Evaluate Partnership & Find Similar Pairs"):
         input_df = prepare_input_vector(entered, all_needed)
 else:
